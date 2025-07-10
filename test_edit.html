@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test Edit Functionality</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .container { max-width: 600px; margin: 0 auto; }
+        input, textarea { width: 100%; margin: 10px 0; padding: 8px; }
+        button { padding: 10px 20px; margin: 5px; }
+        .debug { background: #f0f0f0; padding: 10px; margin: 10px 0; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Test Survey Edit Functionality</h1>
+        
+        <div class="debug">
+            <h3>Debug Info</h3>
+            <div id="debug-output">Click "Test Edit" to start...</div>
+        </div>
+        
+        <div>
+            <h3 id="survey-mode-text">Create new survey</h3>
+            <span id="editing-indicator" style="display: none;">Editing mode</span>
+        </div>
+        
+        <form id="survey-form">
+            <label>Title:</label>
+            <input type="text" id="survey-title" placeholder="Survey title">
+            
+            <label>Description:</label>
+            <textarea id="survey-description" placeholder="Survey description"></textarea>
+            
+            <label>
+                <input type="checkbox" id="survey-active"> Active
+            </label>
+            
+            <input type="date" id="survey-expires">
+        </form>
+        
+        <button onclick="testEditFunction()">Test Edit</button>
+        <button onclick="clearForm()">Clear Form</button>
+        <button onclick="showFormValues()">Show Current Values</button>
+    </div>
+    
+    <script>
+        let editingSurveyId = null;
+        
+        async function testEditFunction() {
+            const debugOutput = document.getElementById('debug-output');
+            debugOutput.innerHTML = 'Starting test...<br>';
+            
+            try {
+                // Simulate setting editingSurveyId
+                editingSurveyId = 2;
+                debugOutput.innerHTML += 'Set editingSurveyId to: ' + editingSurveyId + '<br>';
+                
+                // Fetch survey data
+                const response = await fetch('/api/surveys/2');
+                if (!response.ok) {
+                    throw new Error('Failed to fetch survey');
+                }
+                const survey = await response.json();
+                debugOutput.innerHTML += 'Fetched survey: ' + JSON.stringify(survey, null, 2) + '<br>';
+                
+                // Simulate the form population logic
+                requestAnimationFrame(() => {
+                    requestAnimationFrame(() => {
+                        debugOutput.innerHTML += 'Starting form population...<br>';
+                        
+                        // Update mode text
+                        const modeText = document.getElementById('survey-mode-text');
+                        const editingIndicator = document.getElementById('editing-indicator');
+                        
+                        if (modeText) {
+                            modeText.textContent = 'Modifica questionario';
+                            debugOutput.innerHTML += 'Updated mode text<br>';
+                        }
+                        
+                        if (editingIndicator) {
+                            editingIndicator.style.display = 'inline';
+                            debugOutput.innerHTML += 'Showed editing indicator<br>';
+                        }
+                        
+                        // Populate form
+                        const titleInput = document.getElementById('survey-title');
+                        const descInput = document.getElementById('survey-description');
+                        const activeInput = document.getElementById('survey-active');
+                        
+                        if (titleInput) {
+                            titleInput.value = survey.title;
+                            debugOutput.innerHTML += 'Set title to: ' + survey.title + '<br>';
+                        }
+                        
+                        if (descInput) {
+                            descInput.value = survey.description || '';
+                            debugOutput.innerHTML += 'Set description to: ' + survey.description + '<br>';
+                        }
+                        
+                        if (activeInput) {
+                            activeInput.checked = survey.is_active;
+                            debugOutput.innerHTML += 'Set active to: ' + survey.is_active + '<br>';
+                        }
+                        
+                        debugOutput.innerHTML += 'Form population complete!<br>';
+                        
+                        // Verify values after a short delay
+                        setTimeout(() => {
+                            const titleCheck = document.getElementById('survey-title');
+                            const descCheck = document.getElementById('survey-description');
+                            debugOutput.innerHTML += 'Final check - Title: "' + titleCheck.value + '", Desc: "' + descCheck.value + '"<br>';
+                        }, 100);
+                    });
+                });
+                
+            } catch (error) {
+                debugOutput.innerHTML += 'Error: ' + error.message + '<br>';
+            }
+        }
+        
+        function clearForm() {
+            document.getElementById('survey-form').reset();
+            document.getElementById('survey-mode-text').textContent = 'Create new survey';
+            document.getElementById('editing-indicator').style.display = 'none';
+            editingSurveyId = null;
+        }
+        
+        function showFormValues() {
+            const debugOutput = document.getElementById('debug-output');
+            const title = document.getElementById('survey-title').value;
+            const desc = document.getElementById('survey-description').value;
+            const active = document.getElementById('survey-active').checked;
+            debugOutput.innerHTML += 'Current values - Title: "' + title + '", Desc: "' + desc + '", Active: ' + active + '<br>';
+        }
+    </script>
+</body>
+</html>
