@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestione Questionari Online</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+    <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+        <div class="container">
+            <a class="navbar-brand" href="#">Gestione Questionari</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav me-auto">
+                    <li class="nav-item">
+                        <a class="nav-link" href="#" data-page="home">Home</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#" data-page="surveys">I miei questionari</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#" data-page="create-survey">Crea questionario</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#" data-page="results">Risultati</a>
+                    </li>
+                </ul>
+                <div class="d-flex" id="auth-buttons">
+                    <button class="btn btn-light me-2" id="login-btn" data-bs-toggle="modal" data-bs-target="#loginModal">Accedi</button>
+                    <button class="btn btn-outline-light" id="register-btn" data-bs-toggle="modal" data-bs-target="#registerModal">Registrati</button>
+                </div>
+                <div class="d-flex d-none" id="user-info">
+                    <span class="navbar-text me-3">
+                        Benvenuto, <span id="username-display"></span>
+                    </span>
+                    <button class="btn btn-outline-light" id="logout-btn">Esci</button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mt-4">
+        <!-- Messaggi di notifica -->
+        <div id="alert-container"></div>
+
+        <!-- Pagina Home -->
+        <div class="page" id="home-page">
+            <div class="row">
+                <div class="col-md-8">
+                    <div class="card mb-4">
+                        <div class="card-body">
+                            <h2 class="card-title">Benvenuto nella Gestione Questionari Online</h2>
+                            <p class="card-text">
+                                Questa piattaforma ti permette di creare, gestire e analizzare questionari online in modo semplice ed efficace.
+                                Puoi creare questionari con diversi tipi di domande, raccogliere risposte e visualizzare i risultati con grafici interattivi.
+                            </p>
+                            <div class="d-grid gap-2 d-md-flex justify-content-md-start">
+                                <button class="btn btn-primary me-md-2" id="home-create-btn">Crea un questionario</button>
+                                <button class="btn btn-outline-primary" id="home-browse-btn">Sfoglia questionari</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="card">
+                        <div class="card-body">
+                            <h5 class="card-title">Questionari recenti</h5>
+                            <div id="recent-surveys-list">
+                                <p class="text-muted">Nessun questionario disponibile</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="row mt-4">
+                <div class="col-md-12">
+                    <div class="card">
+                        <div class="card-body">
+                            <h3 class="card-title">Funzionalità principali</h3>
+                            <div class="row mt-4">
+                                <div class="col-md-4">
+                                    <div class="text-center mb-3">
+                                        <i class="bi bi-pencil-square fs-1 text-primary"></i>
+                                    </div>
+                                    <h4 class="text-center">Crea questionari</h4>
+                                    <p>Crea questionari personalizzati con diversi tipi di domande: testo libero, scelta singola, scelta multipla e valutazioni.</p>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="text-center mb-3">
+                                        <i class="bi bi-clipboard-data fs-1 text-primary"></i>
+                                    </div>
+                                    <h4 class="text-center">Raccogli risposte</h4>
+                                    <p>Condividi i tuoi questionari e raccogli risposte in modo semplice. Monitora in tempo reale il numero di partecipanti.</p>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="text-center mb-3">
+                                        <i class="bi bi-bar-chart-line fs-1 text-primary"></i>
+                                    </div>
+                                    <h4 class="text-center">Analizza risultati</h4>
+                                    <p>Visualizza i risultati con grafici interattivi e statistiche dettagliate. Esporta i dati per analisi avanzate.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Pagina I miei questionari -->
+        <div class="page d-none" id="surveys-page">
+            <h2 class="mb-4">I miei questionari</h2>
+            <div class="d-flex justify-content-end mb-3">
+                <button class="btn btn-primary" id="new-survey-btn">
+                    <i class="bi bi-plus-lg"></i> Nuovo questionario
+                </button>
+            </div>
+            <div class="card">
+                <div class="card-body">
+                    <div id="surveys-list" class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Titolo</th>
+                                    <th>Data creazione</th>
+                                    <th>Stato</th>
+                                    <th>Risposte</th>
+                                    <th>Azioni</th>
+                                </tr>
+                            </thead>
+                            <tbody id="surveys-table-body">
+                                <tr>
+                                    <td colspan="5" class="text-center">Nessun questionario disponibile</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Pagina Crea questionario -->
+        <div class="page d-none" id="create-survey-page">
+            <h2 class="mb-4">Crea nuovo questionario</h2>
+            <div class="card mb-4">
+                <div class="card-body">
+                    <form id="survey-form">
+                        <div class="mb-3">
+                            <label for="survey-title" class="form-label">Titolo del questionario</label>
+                            <input type="text" class="form-control" id="survey-title" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="survey-description" class="form-label">Descrizione</label>
+                            <textarea class="form-control" id="survey-description" rows="3"></textarea>
+                        </div>
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" id="survey-active" checked>
+                                    <label class="form-check-label" for="survey-active">Questionario attivo</label>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="survey-expires" class="form-label">Data di scadenza (opzionale)</label>
+                                <input type="date" class="form-control" id="survey-expires">
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <h3 class="mb-3">Domande</h3>
+            <div id="questions-container">
+                <!-- Le domande verranno aggiunte qui dinamicamente -->
+                <div class="text-center text-muted py-5" id="no-questions-message">
+                    <i class="bi bi-question-circle fs-1"></i>
+                    <p class="mt-2">Nessuna domanda aggiunta. Usa il pulsante qui sotto per aggiungere domande.</p>
+                </div>
+            </div>
+
+            <div class="mb-4">
+                <button type="button" class="btn btn-outline-primary" id="add-question-btn">
+                    <i class="bi bi-plus-lg"></i> Aggiungi domanda
+                </button>
+            </div>
+
+            <div class="d-flex justify-content-end">
+                <button type="button" class="btn btn-secondary me-2" id="cancel-survey-btn">Annulla</button>
+                <button type="button" class="btn btn-primary" id="save-survey-btn">Salva questionario</button>
+            </div>
+        </div>
+
+        <!-- Pagina Risultati -->
+        <div class="page d-none" id="results-page">
+            <h2 class="mb-4">Risultati dei questionari</h2>
+            
+            <div class="card mb-4">
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-8">
+                            <label for="select-survey-results" class="form-label">Seleziona un questionario</label>
+                            <select class="form-select" id="select-survey-results">
+                                <option value="">Seleziona un questionario...</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4 d-flex align-items-end">
+                            <button class="btn btn-outline-primary w-100 mt-3 mt-md-0" id="export-results-btn" disabled>
+                                <i class="bi bi-download"></i> Esporta risultati
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="results-container" class="d-none">
+                <div class="card mb-4">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h3 id="results-survey-title">Titolo del questionario</h3>
+                            <span class="badge bg-primary" id="results-total-responses">0 risposte</span>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="card mb-3">
+                                    <div class="card-body">
+                                        <h5 class="card-title">Panoramica risposte</h5>
+                                        <canvas id="overview-chart" height="200"></canvas>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="card mb-3">
+                                    <div class="card-body">
+                                        <h5 class="card-title">Andamento temporale</h5>
+                                        <canvas id="timeline-chart" height="200"></canvas>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <h3 class="mb-3">Risultati per domanda</h3>
+                <div id="question-results-container">
+                    <!-- I risultati delle domande verranno aggiunti qui dinamicamente -->
+                </div>
+            </div>
+
+            <div id="no-results-message" class="text-center py-5">
+                <i class="bi bi-bar-chart fs-1 text-muted"></i>
+                <p class="mt-2 text-muted">Seleziona un questionario per visualizzare i risultati</p>
+            </div>
+        </div>
+
+        <!-- Pagina Compila questionario -->
+        <div class="page d-none" id="fill-survey-page">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h2 id="fill-survey-title">Titolo del questionario</h2>
+                <button class="btn btn-outline-secondary" id="back-to-surveys-btn">
+                    <i class="bi bi-arrow-left"></i> Indietro
+                </button>
+            </div>
+            
+            <div class="card mb-4">
+                <div class="card-body">
+                    <p id="fill-survey-description" class="mb-0">Descrizione del questionario</p>
+                </div>
+            </div>
+
+            <form id="fill-survey-form">
+                <div id="fill-questions-container">
+                    <!-- Le domande da compilare verranno aggiunte qui dinamicamente -->
+                </div>
+
+                <div class="d-flex justify-content-end mt-4">
+                    <button type="button" class="btn btn-primary" id="submit-survey-btn">Invia risposte</button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Pagina Visualizza risultati di un questionario -->
+        <div class="page d-none" id="view-results-page">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h2 id="view-results-title">Risultati: Titolo del questionario</h2>
+                <div>
+                    <button class="btn btn-outline-primary me-2" id="export-single-results-btn">
+                        <i class="bi bi-download"></i> Esporta
+                    </button>
+                    <button class="btn btn-outline-secondary" id="back-from-results-btn">
+                        <i class="bi bi-arrow-left"></i> Indietro
+                    </button>
+                </div>
+            </div>
+
+            <div class="card mb-4">
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="d-flex align-items-center mb-3">
+                                <h4 class="mb-0 me-2">Panoramica</h4>
+                                <span class="badge bg-primary" id="view-total-responses">0 risposte</span>
+                            </div>
+                            <canvas id="view-overview-chart" height="250"></canvas>
+                        </div>
+                        <div class="col-md-6">
+                            <h4 class="mb-3">Andamento temporale</h4>
+                            <canvas id="view-timeline-chart" height="250"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <h3 class="mb-3">Dettaglio domande</h3>
+            <div id="view-question-results">
+                <!-- I risultati dettagliati delle domande verranno aggiunti qui dinamicamente -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Login -->
+    <div class="modal fade" id="loginModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Accedi</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="login-form">
+                        <div class="mb-3">
+                            <label for="login-username" class="form-label">Username</label>
+                            <input type="text" class="form-control" id="login-username" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="login-password" class="form-label">Password</label>
+                            <input type="password" class="form-control" id="login-password" required>
+                        </div>
+                        <div id="login-error" class="alert alert-danger d-none"></div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Chiudi</button>
+                    <button type="button" class="btn btn-primary" id="login-submit">Accedi</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Registrazione -->
+    <div class="modal fade" id="registerModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Registrati</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="register-form">
+                        <div class="mb-3">
+                            <label for="register-username" class="form-label">Username</label>
+                            <input type="text" class="form-control" id="register-username" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="register-email" class="form-label">Email</label>
+                            <input type="email" class="form-control" id="register-email" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="register-password" class="form-label">Password</label>
+                            <input type="password" class="form-control" id="register-password" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="register-confirm-password" class="form-label">Conferma password</label>
+                            <input type="password" class="form-control" id="register-confirm-password" required>
+                        </div>
+                        <div id="register-error" class="alert alert-danger d-none"></div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Chiudi</button>
+                    <button type="button" class="btn btn-primary" id="register-submit">Registrati</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Aggiungi Domanda -->
+    <div class="modal fade" id="questionModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Aggiungi domanda</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="question-form">
+                        <div class="mb-3">
+                            <label for="question-text" class="form-label">Testo della domanda</label>
+                            <input type="text" class="form-control" id="question-text" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="question-type" class="form-label">Tipo di domanda</label>
+                            <select class="form-select" id="question-type" required>
+                                <option value="text">Testo libero</option>
+                                <option value="single_choice">Scelta singola</option>
+                                <option value="multiple_choice">Scelta multipla</option>
+                                <option value="rating">Valutazione (1-5)</option>
+                            </select>
+                        </div>
+                        <div class="mb-3 form-check">
+                            <input type="checkbox" class="form-check-input" id="question-required">
+                            <label class="form-check-label" for="question-required">Risposta obbligatoria</label>
+                        </div>
+                        <div id="options-container" class="d-none">
+                            <label class="form-label">Opzioni</label>
+                            <div id="options-list">
+                                <div class="input-group mb-2">
+                                    <input type="text" class="form-control option-input" placeholder="Opzione 1" required>
+                                    <button class="btn btn-outline-danger remove-option" type="button">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </div>
+                                <div class="input-group mb-2">
+                                    <input type="text" class="form-control option-input" placeholder="Opzione 2" required>
+                                    <button class="btn btn-outline-danger remove-option" type="button">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <button type="button" class="btn btn-outline-primary btn-sm mt-2" id="add-option-btn">
+                                <i class="bi bi-plus-lg"></i> Aggiungi opzione
+                            </button>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annulla</button>
+                    <button type="button" class="btn btn-primary" id="save-question-btn">Aggiungi</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <footer class="bg-light py-4 mt-5">
+        <div class="container text-center">
+            <p class="mb-0">© 2025 Gestione Questionari Online</p>
+        </div>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="/app.js"></script>
+</body>
+</html>
