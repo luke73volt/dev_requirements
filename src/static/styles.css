@@ -42,6 +42,22 @@ body {
 .question-card {
     border-left: 4px solid #0d6efd;
     margin-bottom: 20px;
+    cursor: move;
+    transition: all 0.3s ease;
+}
+
+.question-card:hover {
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+    transform: translateY(-2px);
+}
+
+.question-card.dragging {
+    opacity: 0.5;
+    transform: rotate(5deg);
+}
+
+.question-card.drag-over {
+    border-top: 3px solid #28a745;
 }
 
 .question-header {
@@ -59,7 +75,7 @@ body {
 
 .question-actions {
     display: flex;
-    gap: 5px;
+    gap: 8px;
 }
 
 /* Stili per i risultati */
