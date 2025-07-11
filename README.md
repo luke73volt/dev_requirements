@@ -10,7 +10,8 @@ Un'applicazione web completa per la creazione, gestione e analisi di questionari
 - **📝 Creazione Questionari**: Editor interattivo con drag-and-drop
 - **📊 Analisi Risultati**: Grafici dinamici e statistiche dettagliate
 - **🖨️ Stampa Professionale**: Export ottimizzato per stampa con grafici
-- **💾 Database SQLite**: Migrazione da MySQL per semplicità deployment
+- **� Export Multi-formato**: Esportazione dati in JSON e CSV con UI elegante
+- **�💾 Database SQLite**: Migrazione da MySQL per semplicità deployment
 - **📱 Design Responsive**: Interfaccia ottimizzata per desktop e mobile
 - **🎨 UI Moderna**: Basata su Bootstrap 5 con iconografia Bootstrap Icons
 
@@ -231,9 +232,11 @@ DELETE /api/surveys/{id}                 # Elimina questionario
 
 ### 📊 **Risposte e Risultati**
 ```
-POST /api/surveys/{id}/responses         # Invia risposta
-GET  /api/surveys/{id}/results           # Ottieni risultati
-GET  /api/surveys/{id}/export           # Export dati
+POST /api/surveys/{id}/responses               # Invia risposta
+GET  /api/surveys/{id}/results                 # Ottieni risultati
+GET  /api/surveys/{id}/responses/export        # Export JSON
+GET  /api/surveys/{id}/responses/export/csv    # Export CSV  
+GET  /api/surveys/{id}/responses/export/formats # Formati disponibili
 ```
 
 ## 🎨 **Design Pattern Utilizzati**
