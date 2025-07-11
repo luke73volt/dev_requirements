@@ -397,56 +397,85 @@ def get_survey_results(survey_id):
 @survey_bp.route('/surveys/<int:survey_id>/responses/export', methods=['GET'])
 def export_responses(survey_id):
     """Esporta tutte le risposte di un questionario in formato JSON"""
-    survey = Survey.query.get_or_404(survey_id)
-    
-    # Ottieni tutte le risposte complete
-    responses = SurveyResponse.query.filter_by(survey_id=survey_id, is_complete=True).all()
-    
-    export_data = {
-        'survey_id': survey_id,
-        'title': survey.title,
-        'description': survey.description,
-        'responses': []
-    }
-    
-    for response in responses:
-        response_data = {
-            'id': response.id,
-            'respondent_id': response.respondent_id,
-            'completed_at': response.completed_at.isoformat() if response.completed_at else None,
-            'answers': []
+    try:
+        survey = Survey.query.get_or_404(survey_id)
+        
+        # Ottieni tutte le risposte complete
+        responses = SurveyResponse.query.filter_by(survey_id=survey_id, is_complete=True).all()
+        
+        export_data = {
+            'survey_id': survey_id,
+            'title': survey.title,
+            'description': survey.description,
+            'exported_at': datetime.now().isoformat(),
+            'total_responses': len(responses),
+            'responses': []
         }
         
-        for answer in response.answers:
-            question = Question.query.get(answer.question_id)
-            answer_data = {
-                'question_id': answer.question_id,
-                'question_text': question.text,
-                'question_type': question.question_type
+        for response in responses:
+            response_data = {
+                'id': response.id,
+                'respondent_id': response.respondent_id,
+                'started_at': response.started_at.isoformat() if response.started_at else None,
+                'completed_at': response.completed_at.isoformat() if response.completed_at else None,
+                'answers': []
             }
             
-            # Formatta la risposta in base al tipo di domanda
-            if question.question_type == 'text':
-                answer_data['answer'] = answer.text_answer
-            elif question.question_type in ['single_choice', 'multiple_choice']:
-                selected_ids = json.loads(answer.selected_options) if answer.selected_options else []
+            for answer in response.answers:
+                question = Question.query.get(answer.question_id)
+                if not question:
+                    continue  # Skip se la domanda non esiste più
+                    
+                answer_data = {
+                    'question_id': answer.question_id,
+                    'question_text': question.text,
+                    'question_type': question.question_type,
+                    'answer': None
+                }
                 
-                # Ottieni il testo delle opzioni selezionate
-                if question.question_type == 'single_choice' and selected_ids:
-                    option = QuestionOption.query.get(selected_ids)
-                    answer_data['answer'] = option.text if option else None
+                # Formatta la risposta in base al tipo di domanda
+                if question.question_type == 'text':
+                    answer_data['answer'] = answer.text_answer
+                    
+                elif question.question_type in ['single_choice', 'multiple_choice']:
+                    if answer.selected_options:
+                        try:
+                            selected_ids = json.loads(answer.selected_options)
+                            if not isinstance(selected_ids, list):
+                                selected_ids = [selected_ids]  # Assicura che sia una lista
+                                
+                            selected_options = []
+                            for option_id in selected_ids:
+                                option = QuestionOption.query.get(option_id)
+                                if option:
+                                    selected_options.append({
+                                        'id': option.id,
+                                        'text': option.text
+                                    })
+                            
+                            # Per single_choice restituisci solo il primo elemento
+                            if question.question_type == 'single_choice':
+                                answer_data['answer'] = selected_options[0] if selected_options else None
+                            else:
+                                answer_data['answer'] = selected_options
+                                
+                        except (json.JSONDecodeError, TypeError) as e:
+                            print(f"Errore nel parsing delle opzioni selezionate: {e}")
+                            answer_data['answer'] = None
+                    else:
+                        answer_data['answer'] = None
+                        
+                elif question.question_type == 'rating':
+                    answer_data['answer'] = answer.rating_value
                 else:
-                    selected_options = []
-                    for option_id in selected_ids:
-                        option = QuestionOption.query.get(option_id)
-                        if option:
-                            selected_options.append(option.text)
-                    answer_data['answer'] = selected_options
-            elif question.question_type == 'rating':
-                answer_data['answer'] = answer.rating_value
+                    answer_data['answer'] = answer.text_answer  # Fallback
+                
+                response_data['answers'].append(answer_data)
             
-            response_data['answers'].append(answer_data)
+            export_data['responses'].append(response_data)
         
-        export_data['responses'].append(response_data)
-    
-    return jsonify(export_data)
+        return jsonify(export_data)
+        
+    except Exception as e:
+        print(f"Errore nell'export delle risposte: {e}")
+        return jsonify({'error': 'Errore interno del server durante l\'export'}), 500
