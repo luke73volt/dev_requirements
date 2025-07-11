@@ -1,6 +1,8 @@
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, request, jsonify, make_response
 from src.models.models import db, Survey, Question, QuestionOption, SurveyResponse, Answer
 import json
+import csv
+import io
 from datetime import datetime
 
 survey_bp = Blueprint('survey', __name__)
@@ -395,81 +397,38 @@ def get_survey_results(survey_id):
     })
 
 @survey_bp.route('/surveys/<int:survey_id>/responses/export', methods=['GET'])
-def export_responses(survey_id):
+def export_responses_json(survey_id):
     """Esporta tutte le risposte di un questionario in formato JSON"""
     try:
-        survey = Survey.query.get_or_404(survey_id)
+        processed_data = _process_survey_responses(survey_id)
         
-        # Ottieni tutte le risposte complete
-        responses = SurveyResponse.query.filter_by(survey_id=survey_id, is_complete=True).all()
-        
+        # Converti il formato per compatibilità con il formato JSON precedente
         export_data = {
-            'survey_id': survey_id,
-            'title': survey.title,
-            'description': survey.description,
-            'exported_at': datetime.now().isoformat(),
-            'total_responses': len(responses),
+            'survey_id': processed_data['survey']['id'],
+            'title': processed_data['survey']['title'],
+            'description': processed_data['survey']['description'],
+            'exported_at': processed_data['survey']['exported_at'],
+            'total_responses': processed_data['survey']['total_responses'],
             'responses': []
         }
         
-        for response in responses:
+        for response in processed_data['responses']:
             response_data = {
-                'id': response.id,
-                'respondent_id': response.respondent_id,
-                'started_at': response.started_at.isoformat() if response.started_at else None,
-                'completed_at': response.completed_at.isoformat() if response.completed_at else None,
+                'id': response['id'],
+                'respondent_id': response['respondent_id'],
+                'started_at': response['started_at'],
+                'completed_at': response['completed_at'],
                 'answers': []
             }
             
-            for answer in response.answers:
-                question = Question.query.get(answer.question_id)
-                if not question:
-                    continue  # Skip se la domanda non esiste più
-                    
+            # Converti answers da dict a list per compatibilità
+            for question in processed_data['questions']:
                 answer_data = {
-                    'question_id': answer.question_id,
-                    'question_text': question.text,
-                    'question_type': question.question_type,
-                    'answer': None
+                    'question_id': question['id'],
+                    'question_text': question['text'],
+                    'question_type': question['type'],
+                    'answer': response['answers'].get(question['id'], None)
                 }
-                
-                # Formatta la risposta in base al tipo di domanda
-                if question.question_type == 'text':
-                    answer_data['answer'] = answer.text_answer
-                    
-                elif question.question_type in ['single_choice', 'multiple_choice']:
-                    if answer.selected_options:
-                        try:
-                            selected_ids = json.loads(answer.selected_options)
-                            if not isinstance(selected_ids, list):
-                                selected_ids = [selected_ids]  # Assicura che sia una lista
-                                
-                            selected_options = []
-                            for option_id in selected_ids:
-                                option = QuestionOption.query.get(option_id)
-                                if option:
-                                    selected_options.append({
-                                        'id': option.id,
-                                        'text': option.text
-                                    })
-                            
-                            # Per single_choice restituisci solo il primo elemento
-                            if question.question_type == 'single_choice':
-                                answer_data['answer'] = selected_options[0] if selected_options else None
-                            else:
-                                answer_data['answer'] = selected_options
-                                
-                        except (json.JSONDecodeError, TypeError) as e:
-                            print(f"Errore nel parsing delle opzioni selezionate: {e}")
-                            answer_data['answer'] = None
-                    else:
-                        answer_data['answer'] = None
-                        
-                elif question.question_type == 'rating':
-                    answer_data['answer'] = answer.rating_value
-                else:
-                    answer_data['answer'] = answer.text_answer  # Fallback
-                
                 response_data['answers'].append(answer_data)
             
             export_data['responses'].append(response_data)
@@ -477,5 +436,191 @@ def export_responses(survey_id):
         return jsonify(export_data)
         
     except Exception as e:
-        print(f"Errore nell'export delle risposte: {e}")
-        return jsonify({'error': 'Errore interno del server durante l\'export'}), 500
+        print(f"Errore nell'export JSON delle risposte: {e}")
+        return jsonify({'error': 'Errore interno del server durante l\'export JSON'}), 500
+
+@survey_bp.route('/surveys/<int:survey_id>/responses/export/csv', methods=['GET'])
+def export_responses_csv(survey_id):
+    """Esporta tutte le risposte di un questionario in formato CSV"""
+    try:
+        processed_data = _process_survey_responses(survey_id)
+        csv_content = _create_csv_export(processed_data)
+        
+        # Crea la response con il contenuto CSV
+        response = make_response(csv_content)
+        response.headers['Content-Type'] = 'text/csv; charset=utf-8'
+        response.headers['Content-Disposition'] = f'attachment; filename="questionario_{survey_id}_risposte_{datetime.now().strftime("%Y%m%d_%H%M%S")}.csv"'
+        
+        return response
+        
+    except Exception as e:
+        print(f"Errore nell'export CSV delle risposte: {e}")
+        return jsonify({'error': 'Errore interno del server durante l\'export CSV'}), 500
+
+@survey_bp.route('/surveys/<int:survey_id>/responses/export/formats', methods=['GET'])
+def get_export_formats(survey_id):
+    """Restituisce i formati di export disponibili per un questionario"""
+    try:
+        survey = Survey.query.get_or_404(survey_id)
+        
+        # Conta le risposte disponibili
+        response_count = SurveyResponse.query.filter_by(survey_id=survey_id, is_complete=True).count()
+        
+        formats = [
+            {
+                'format': 'json',
+                'name': 'JSON',
+                'description': 'Formato JSON strutturato con metadati completi',
+                'endpoint': f'/api/surveys/{survey_id}/responses/export',
+                'content_type': 'application/json',
+                'file_extension': 'json'
+            },
+            {
+                'format': 'csv',
+                'name': 'CSV',
+                'description': 'Formato CSV per analisi con Excel o strumenti statistici',
+                'endpoint': f'/api/surveys/{survey_id}/responses/export/csv',
+                'content_type': 'text/csv',
+                'file_extension': 'csv'
+            }
+        ]
+        
+        return jsonify({
+            'survey_id': survey_id,
+            'survey_title': survey.title,
+            'total_responses': response_count,
+            'available_formats': formats
+        })
+        
+    except Exception as e:
+        print(f"Errore nel recupero formati export: {e}")
+        return jsonify({'error': 'Errore interno del server'}), 500
+
+def _process_survey_responses(survey_id):
+    """
+    Funzione di utilità per processare le risposte di un questionario
+    Restituisce dati strutturati per export in vari formati
+    Generated by Copilot
+    """
+    survey = Survey.query.get_or_404(survey_id)
+    responses = SurveyResponse.query.filter_by(survey_id=survey_id, is_complete=True).all()
+    
+    # Ottieni tutte le domande del questionario per l'header CSV
+    questions = Question.query.filter_by(survey_id=survey_id).order_by(Question.position).all()
+    
+    processed_data = {
+        'survey': {
+            'id': survey_id,
+            'title': survey.title,
+            'description': survey.description,
+            'exported_at': datetime.now().isoformat(),
+            'total_responses': len(responses)
+        },
+        'questions': [],
+        'responses': []
+    }
+    
+    # Processa le domande per l'header
+    for question in questions:
+        processed_data['questions'].append({
+            'id': question.id,
+            'text': question.text,
+            'type': question.question_type,
+            'position': question.position
+        })
+    
+    # Processa le risposte
+    for response in responses:
+        response_data = {
+            'id': response.id,
+            'respondent_id': response.respondent_id,
+            'started_at': response.started_at.isoformat() if response.started_at else None,
+            'completed_at': response.completed_at.isoformat() if response.completed_at else None,
+            'answers': {}
+        }
+        
+        # Crea un mapping question_id -> answer per facilitare CSV export
+        for answer in response.answers:
+            question = Question.query.get(answer.question_id)
+            if not question:
+                continue
+                
+            answer_value = None
+            
+            # Formatta la risposta in base al tipo di domanda
+            if question.question_type == 'text':
+                answer_value = answer.text_answer or ""
+                
+            elif question.question_type in ['single_choice', 'multiple_choice']:
+                if answer.selected_options:
+                    try:
+                        selected_ids = json.loads(answer.selected_options)
+                        if not isinstance(selected_ids, list):
+                            selected_ids = [selected_ids]
+                            
+                        selected_texts = []
+                        for option_id in selected_ids:
+                            option = QuestionOption.query.get(option_id)
+                            if option:
+                                selected_texts.append(option.text)
+                        
+                        # Per CSV, usa separatore ; per multiple choice
+                        if question.question_type == 'single_choice':
+                            answer_value = selected_texts[0] if selected_texts else ""
+                        else:
+                            answer_value = "; ".join(selected_texts)
+                            
+                    except (json.JSONDecodeError, TypeError) as e:
+                        print(f"Errore nel parsing delle opzioni: {e}")
+                        answer_value = ""
+                else:
+                    answer_value = ""
+                    
+            elif question.question_type == 'rating':
+                answer_value = str(answer.rating_value) if answer.rating_value is not None else ""
+            else:
+                answer_value = answer.text_answer or ""
+            
+            response_data['answers'][question.id] = answer_value
+        
+        processed_data['responses'].append(response_data)
+    
+    return processed_data
+
+def _create_csv_export(processed_data):
+    """
+    Crea export CSV da dati processati
+    Generated by Copilot
+    """
+    output = io.StringIO()
+    
+    # Crea header CSV
+    fieldnames = ['response_id', 'respondent_id', 'started_at', 'completed_at']
+    
+    # Aggiungi le domande come colonne
+    for question in processed_data['questions']:
+        # Sanitizza il nome della colonna per CSV
+        clean_text = question['text'].replace(',', ' ').replace('\n', ' ').replace('\r', ' ')[:50]
+        fieldnames.append(f"Q{question['position']}_{clean_text}")
+    
+    writer = csv.DictWriter(output, fieldnames=fieldnames)
+    writer.writeheader()
+    
+    # Scrivi i dati delle risposte
+    for response in processed_data['responses']:
+        row = {
+            'response_id': response['id'],
+            'respondent_id': response['respondent_id'] or 'Anonimo',
+            'started_at': response['started_at'] or '',
+            'completed_at': response['completed_at'] or ''
+        }
+        
+        # Aggiungi le risposte alle domande
+        for question in processed_data['questions']:
+            clean_text = question['text'].replace(',', ' ').replace('\n', ' ').replace('\r', ' ')[:50]
+            col_name = f"Q{question['position']}_{clean_text}"
+            row[col_name] = response['answers'].get(question['id'], '')
+        
+        writer.writerow(row)
+    
+    return output.getvalue()

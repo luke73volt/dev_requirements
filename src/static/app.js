@@ -1854,35 +1854,188 @@ function createViewRatingChart(question) {
 }
 
 function exportSurveyResults(surveyId) {
-    fetch(`/api/surveys/${surveyId}/responses/export`)
+    // Prima recupera i formati disponibili
+    fetch(`/api/surveys/${surveyId}/responses/export/formats`)
     .then(response => {
         if (!response.ok) {
-            throw new Error('Errore durante l\'esportazione dei risultati');
+            throw new Error('Errore durante il recupero dei formati di export');
         }
         return response.json();
     })
     .then(data => {
-        // Crea un file JSON per il download
-        const jsonString = JSON.stringify(data, null, 2);
-        const blob = new Blob([jsonString], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        
-        // Crea un link per il download
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `risultati_questionario_${surveyId}.json`;
-        document.body.appendChild(a);
-        a.click();
-        
-        // Pulisci
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-        
-        showAlert('Risultati esportati con successo', 'success');
+        // Mostra modal con opzioni di export
+        showExportModal(surveyId, data);
     })
     .catch(error => {
         showAlert(error.message, 'danger');
     });
+}
+
+function showExportModal(surveyId, exportData) {
+    // Crea modal dinamico per la selezione del formato
+    const modalHtml = `
+        <div class="modal fade" id="exportModal" tabindex="-1" aria-labelledby="exportModalLabel" aria-hidden="true">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="exportModalLabel">
+                            <i class="bi bi-download me-2"></i>Esporta Risultati
+                        </h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <h6><i class="bi bi-clipboard-data me-2"></i>${exportData.survey_title}</h6>
+                            <p class="text-muted mb-3">
+                                <i class="bi bi-people me-1"></i>
+                                ${exportData.total_responses} ${exportData.total_responses === 1 ? 'risposta' : 'risposte'} disponibili
+                            </p>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Seleziona formato di export:</label>
+                            <div class="row g-3">
+                                ${exportData.available_formats.map(format => `
+                                    <div class="col-md-6">
+                                        <div class="card export-format-card h-100" data-format="${format.format}">
+                                            <div class="card-body text-center">
+                                                <i class="bi ${format.format === 'json' ? 'bi-filetype-json' : 'bi-filetype-csv'} fs-1 text-primary mb-2"></i>
+                                                <h6 class="card-title">${format.name}</h6>
+                                                <p class="card-text small text-muted">${format.description}</p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                            <i class="bi bi-x-circle me-2"></i>Annulla
+                        </button>
+                        <button type="button" class="btn btn-primary" id="startExportBtn" disabled>
+                            <i class="bi bi-download me-2"></i>Scarica
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+    
+    // Rimuovi modal esistente se presente
+    const existingModal = document.getElementById('exportModal');
+    if (existingModal) {
+        existingModal.remove();
+    }
+    
+    // Aggiungi nuovo modal
+    document.body.insertAdjacentHTML('beforeend', modalHtml);
+    
+    // Inizializza modal
+    const modal = new bootstrap.Modal(document.getElementById('exportModal'));
+    
+    // Gestisci selezione formato
+    let selectedFormat = null;
+    document.querySelectorAll('.export-format-card').forEach(card => {
+        card.addEventListener('click', function() {
+            // Rimuovi selezione precedente
+            document.querySelectorAll('.export-format-card').forEach(c => 
+                c.classList.remove('border-primary', 'bg-light'));
+            
+            // Aggiungi selezione corrente
+            this.classList.add('border-primary', 'bg-light');
+            selectedFormat = this.dataset.format;
+            
+            // Abilita pulsante download
+            document.getElementById('startExportBtn').disabled = false;
+        });
+    });
+    
+    // Gestisci download
+    document.getElementById('startExportBtn').addEventListener('click', function() {
+        if (selectedFormat) {
+            modal.hide();
+            downloadExport(surveyId, selectedFormat, exportData.available_formats);
+        }
+    });
+    
+    // Aggiungi stili CSS per le card
+    if (!document.getElementById('export-modal-styles')) {
+        const styles = document.createElement('style');
+        styles.id = 'export-modal-styles';
+        styles.textContent = `
+            .export-format-card {
+                cursor: pointer;
+                transition: all 0.3s ease;
+                border: 2px solid transparent;
+            }
+            .export-format-card:hover {
+                border-color: var(--bs-primary);
+                transform: translateY(-2px);
+                box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            }
+            .export-format-card.border-primary {
+                border-color: var(--bs-primary) !important;
+            }
+        `;
+        document.head.appendChild(styles);
+    }
+    
+    modal.show();
+}
+
+function downloadExport(surveyId, format, availableFormats) {
+    const formatInfo = availableFormats.find(f => f.format === format);
+    if (!formatInfo) {
+        showAlert('Formato non valido', 'danger');
+        return;
+    }
+    
+    // Mostra indicatore di caricamento
+    showAlert(`<i class="bi bi-hourglass-split me-2"></i>Preparazione export ${formatInfo.name}...`, 'info');
+    
+    if (format === 'csv') {
+        // Per CSV, fai download diretto del file
+        const link = document.createElement('a');
+        link.href = formatInfo.endpoint;
+        link.download = `questionario_${surveyId}_risposte.csv`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        
+        showAlert(`<i class="bi bi-check-circle me-2"></i>Export ${formatInfo.name} completato!`, 'success');
+        
+    } else if (format === 'json') {
+        // Per JSON, usa fetch per il controllo errori
+        fetch(formatInfo.endpoint)
+        .then(response => {
+            if (!response.ok) {
+                throw new Error('Errore durante l\'esportazione');
+            }
+            return response.json();
+        })
+        .then(data => {
+            // Crea file JSON per download
+            const jsonString = JSON.stringify(data, null, 2);
+            const blob = new Blob([jsonString], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `questionario_${surveyId}_risposte.json`;
+            document.body.appendChild(link);
+            link.click();
+            
+            // Cleanup
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+            
+            showAlert(`<i class="bi bi-check-circle me-2"></i>Export ${formatInfo.name} completato!`, 'success');
+        })
+        .catch(error => {
+            showAlert(`Errore durante l'export: ${error.message}`, 'danger');
+        });
+    }
 }
 
 // Funzioni di utilità
